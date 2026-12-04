@@ -1,0 +1,43 @@
+name: Check Chatium connection
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/jarvis-chatium-check.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.repository == 'krasnyjarkids-ui/OpenJarvis' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Read-only authentication check
+        env:
+          CHATIUM_TOKEN: ${{ secrets.CHATIUM_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, urllib.request, urllib.error
+          token = os.environ.get("CHATIUM_TOKEN", "").strip()
+          if not token:
+              sys.exit("Secret is missing.")
+          if any(c.isspace() for c in token) or any(c in token for c in '\r\n;'):
+              sys.exit("Secret has unexpected separators or internal whitespace. A raw token is required.")
+          if token.startswith(("https://", "http://", "vscode://")):
+              sys.exit("Secret looks like a connection URL, not a raw API token.")
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+          req = urllib.request.Request("https://lavrov-miha.chatium.ru/s/entity/get-tree",
+              headers={"Cookie": "apiToken=" + token, "Accept": "application/json"})
+          try:
+              with urllib.request.build_opener(NoRedirect()).open(req, timeout=25) as response:
+                  data = json.loads(response.read(20000000))
+                  if data.get("success") is not True:
+                      sys.exit("Server responded but did not confirm API authorization.")
+                  print("Legacy Chatium API authorization verified. No files changed.")
+          except urllib.error.HTTPError as error:
+              sys.exit("Legacy Chatium API returned HTTP " + str(error.code) + ". No files changed.")
+          except Exception:
+              sys.exit("Connection or response format could not be verified. No files changed.")
+          PY
