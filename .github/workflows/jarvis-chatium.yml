@@ -1,0 +1,21 @@
+name: Deploy JARVIS to Chatium
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: chatium-jarvis-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.repository == 'krasnyjarkids-ui/OpenJarvis' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch reviewed deploy script
+        run: |
+          curl --proto '=https' --tlsv1.2 --fail --silent --show-error https://raw.githubusercontent.com/krasnyjarkids-ui/OpenJarvis/426e6782533a7c418ec2a6aff806c60fdff7a43a/deploy/chatium/deploy-mobile.sh -o deploy.sh
+      - name: Deploy initial mobile files
+        env:
+          CHATIUM_TOKEN: ${{ secrets.CHATIUM_TOKEN }}
+        run: bash deploy.sh
