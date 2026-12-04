@@ -1,0 +1,36 @@
+# Private single-user cloud deployment. Use with Tailscale Serve, not Funnel.
+services:
+  jarvis:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    command: ["serve", "--engine", "ollama", "--model", "${JARVIS_MODEL:-qwen3.5:4b}", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      OPENJARVIS_ENGINE_DEFAULT: ollama
+      OLLAMA_HOST: http://ollama:11434
+      OPENJARVIS_API_KEY: "${OPENJARVIS_API_KEY:?Generate a private API key first}"
+    volumes:
+      - jarvis-data:/home/openjarvis/.openjarvis
+    depends_on:
+      ollama:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
+  ollama:
+    image: ollama/ollama:0.30.10@sha256:bfc9c6d53cc6989aa5131a6fde6b162b2802d4d337657f3253b5f69579bddeee
+    volumes:
+      - ollama-models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  jarvis-data:
+  ollama-models:
